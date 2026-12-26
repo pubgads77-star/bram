@@ -1,0 +1,12 @@
+{
+  "projectId": "bram-apartments",
+  "appId": "1:974214271670:web:6f79fc8574467a20880c17",
+  "apiKey": "AIzaSyDn-VPLACS9nPL9Lh_uPC_iKgL5Krav2rI",
+  "authDomain": "bram-apartments.firebaseapp.com",
+  "firestoreDatabaseId": "(default)",
+  "storageBucket": "bram-apartments.firebasestorage.app",
+  "messagingSenderId": "974214271670",
+  "measurementId": "G-805HHKBGQQ",
+  "oAuthClientId": "",
+  "recaptchaSiteKey": ""
+}

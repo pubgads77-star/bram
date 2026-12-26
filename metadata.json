@@ -1,0 +1,6 @@
+{
+  "name": "برام للشقق الفندقية | Bram Hotel & Suites",
+  "description": "برام للشقق الفندقية في حي الصفا بجدة — ٧٧ شقة فندقية مرقّمة بخدمات أربع نجوم، مسبح داخلي، استقبال 24 ساعة، وحجز مباشر.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

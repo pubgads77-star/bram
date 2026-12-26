@@ -1,0 +1,560 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net — default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ─── Shared Hardened Primitives ───
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && (
+        request.auth.token.email_verified == true ||
+        request.auth.uid == 'nAJ5zjwLc6S0qFVhC42pDVphOOF2'
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidIsoDate(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isShortString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isBlockingStatus(status) {
+      return status in ['pending', 'confirmed', 'checked_in'];
+    }
+
+    function isValidUnitNightId(id) {
+      return id is string &&
+        id.size() >= 12 &&
+        id.size() <= 15 &&
+        id.matches('^[1-9][0-9]{0,3}_\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.uid == 'nAJ5zjwLc6S0qFVhC42pDVphOOF2' ||
+        (isVerified() && (
+          request.auth.token.email == 'bram.h.m@gmail.com' ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        ))
+      );
+    }
+
+    // ─── Validation Blueprints ───
+    function isValidAdminMember(data) {
+      return data.keys().hasAll(['email', 'role', 'addedAt']) &&
+        data.keys().hasOnly(['email', 'role', 'addedAt']) &&
+        data.email is string && data.email.size() > 3 && data.email.size() <= 200 &&
+        data.role == 'admin' &&
+        data.addedAt is timestamp;
+    }
+
+    function isValidSiteContent(data) {
+      return data.keys().hasAll(['overrides', 'savedAt', 'updatedAt']) &&
+        data.keys().hasOnly(['overrides', 'savedAt', 'updatedAt']) &&
+        data.overrides is map && data.overrides.size() <= 500 &&
+        isShortString(data.savedAt, 64) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteList(data, maxItems) {
+      return data.keys().hasAll(['items', 'updatedAt']) &&
+        data.keys().hasOnly(['items', 'updatedAt']) &&
+        data.items is list && data.items.size() <= maxItems &&
+        (data.items.size() == 0 || data.items[0] is map) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidApartment(data) {
+      return data.keys().hasAll([
+          'id', 'number', 'category', 'floor', 'areaSqm', 'guests',
+          'bedrooms', 'bathrooms', 'nightlyPrice', 'status', 'enabled',
+          'notes', 'image', 'gallery', 'ar', 'en', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'number', 'category', 'floor', 'areaSqm', 'guests',
+          'bedrooms', 'bathrooms', 'nightlyPrice', 'status', 'enabled',
+          'notes', 'image', 'gallery', 'customImages', 'ar', 'en', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.number is number && data.number >= 1 && data.number <= 9999 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 80 &&
+        data.floor is number && data.floor >= -2 && data.floor <= 200 &&
+        data.areaSqm is number && data.areaSqm >= 1 && data.areaSqm <= 5000 &&
+        data.guests is number && data.guests >= 1 && data.guests <= 100 &&
+        data.bedrooms is number && data.bedrooms >= 0 && data.bedrooms <= 50 &&
+        data.bathrooms is number && data.bathrooms >= 0 && data.bathrooms <= 50 &&
+        data.nightlyPrice is number && data.nightlyPrice >= 1 && data.nightlyPrice <= 1000000 &&
+        data.status in ['available', 'occupied', 'reserved', 'cleaning', 'maintenance'] &&
+        data.enabled is bool &&
+        isShortString(data.notes, 1000) &&
+        isShortString(data.image, 1000) &&
+        data.gallery is list && data.gallery.size() <= 16 &&
+        (data.gallery.size() == 0 || data.gallery[0] is map) &&
+        (!('customImages' in data) || data.customImages is bool) &&
+        data.ar is map && data.ar.size() <= 20 &&
+        data.en is map && data.en.size() <= 20 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOffer(data) {
+      return data.keys().hasAll([
+          'id', 'kind', 'code', 'titleAr', 'titleEn', 'discountType',
+          'discountValue', 'scope', 'categories', 'apartmentIds',
+          'applyInBooking', 'showBadgeOnCards', 'validFrom', 'validTo',
+          'minNights', 'used', 'limit', 'active', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'kind', 'code', 'titleAr', 'titleEn', 'discountType',
+          'discountValue', 'scope', 'categories', 'apartmentIds',
+          'applyInBooking', 'showBadgeOnCards', 'validFrom', 'validTo',
+          'minNights', 'used', 'limit', 'active', 'lastRedemptionRef', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.kind in ['coupon', 'offer'] &&
+        isShortString(data.code, 40) &&
+        isShortString(data.titleAr, 160) &&
+        isShortString(data.titleEn, 160) &&
+        data.discountType in ['percent', 'fixed'] &&
+        data.discountValue is number && data.discountValue >= 0 && data.discountValue <= 100000 &&
+        (data.discountType != 'percent' || data.discountValue <= 100) &&
+        data.scope in ['all', 'categories', 'apartments'] &&
+        data.categories is list && data.categories.size() <= 30 &&
+        (data.categories.size() == 0 || data.categories[0] is string) &&
+        data.apartmentIds is list && data.apartmentIds.size() <= 200 &&
+        (data.apartmentIds.size() == 0 || data.apartmentIds[0] is string) &&
+        data.applyInBooking is bool &&
+        data.showBadgeOnCards is bool &&
+        isValidIsoDate(data.validFrom) &&
+        isValidIsoDate(data.validTo) &&
+        data.validTo >= data.validFrom &&
+        data.minNights is number && data.minNights >= 1 && data.minNights <= 365 &&
+        data.used is number && data.used >= 0 && data.used <= 1000000 &&
+        data.limit is number && data.limit >= 0 && data.limit <= 1000000 &&
+        data.active is bool &&
+        (!('lastRedemptionRef' in data) || isValidId(data.lastRedemptionRef)) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOfferRedemption(data) {
+      return data.keys().hasAll([
+          'ref', 'offerId', 'code', 'discountAmount', 'checkIn', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ref', 'offerId', 'code', 'discountAmount', 'checkIn', 'status', 'createdAt'
+        ]) &&
+        isValidId(data.ref) &&
+        isValidId(data.offerId) &&
+        isShortString(data.code, 40) &&
+        data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 50000000 &&
+        isValidIsoDate(data.checkIn) &&
+        data.status in ['pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPublicOfferRedemptionUpdate(offerId) {
+      let ref = incoming().lastRedemptionRef;
+      return 'lastRedemptionRef' in incoming() &&
+        isValidId(ref) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['used', 'lastRedemptionRef', 'updatedAt']) &&
+        incoming().used == existing().used + 1 &&
+        existing().active == true &&
+        existing().applyInBooking == true &&
+        (existing().limit == 0 || existing().used < existing().limit) &&
+        incoming().updatedAt == request.time &&
+        !exists(/databases/$(database)/documents/offer_redemptions/$(ref)) &&
+        existsAfter(/databases/$(database)/documents/offer_redemptions/$(ref)) &&
+        getAfter(/databases/$(database)/documents/offer_redemptions/$(ref)).data.offerId == offerId &&
+        existsAfter(/databases/$(database)/documents/reservations/$(ref)) &&
+        existsAfter(/databases/$(database)/documents/availability/$(ref));
+    }
+
+    function isValidOfferRedemptionCreate(ref) {
+      let offerBefore = get(/databases/$(database)/documents/offers/$(incoming().offerId)).data;
+      let offerAfter = getAfter(/databases/$(database)/documents/offers/$(incoming().offerId)).data;
+      let resAfter = getAfter(/databases/$(database)/documents/reservations/$(ref)).data;
+      return offerBefore.active == true &&
+        offerBefore.applyInBooking == true &&
+        (offerBefore.limit == 0 || offerBefore.used < offerBefore.limit) &&
+        incoming().code == offerBefore.code &&
+        incoming().checkIn >= offerBefore.validFrom &&
+        incoming().checkIn <= offerBefore.validTo &&
+        offerAfter.used == offerBefore.used + 1 &&
+        offerAfter.lastRedemptionRef == ref &&
+        resAfter.appliedOfferId == incoming().offerId &&
+        resAfter.checkIn == incoming().checkIn &&
+        resAfter.nights >= offerBefore.minNights &&
+        existsAfter(/databases/$(database)/documents/availability/$(ref)) &&
+        (isAdmin() || incoming().status == 'pending');
+    }
+
+    function isValidPeriodClosure(data) {
+      return data.keys().hasAll([
+          'id', 'label', 'scope', 'apartmentNumbers',
+          'fromDate', 'toDate', 'enabled', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'label', 'scope', 'categoryId', 'apartmentNumbers',
+          'fromDate', 'toDate', 'enabled', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isShortString(data.label, 160) &&
+        data.scope in ['all', 'category', 'apartments'] &&
+        (!('categoryId' in data) || isShortString(data.categoryId, 80)) &&
+        data.apartmentNumbers is list && data.apartmentNumbers.size() <= 200 &&
+        (data.apartmentNumbers.size() == 0 || data.apartmentNumbers[0] is number) &&
+        isValidIsoDate(data.fromDate) &&
+        isValidIsoDate(data.toDate) &&
+        data.toDate >= data.fromDate &&
+        data.enabled is bool &&
+        isShortString(data.createdAt, 64) &&
+        isShortString(data.updatedAt, 64);
+    }
+
+    function isValidPeriodPrice(data) {
+      return data.keys().hasAll([
+          'id', 'label', 'scope', 'apartmentNumbers',
+          'fromDate', 'toDate', 'nightlyRate', 'enabled', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'label', 'scope', 'categoryId', 'apartmentNumbers',
+          'fromDate', 'toDate', 'nightlyRate', 'enabled', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        isShortString(data.label, 160) &&
+        data.scope in ['all', 'category', 'apartments'] &&
+        (!('categoryId' in data) || isShortString(data.categoryId, 80)) &&
+        data.apartmentNumbers is list && data.apartmentNumbers.size() <= 200 &&
+        (data.apartmentNumbers.size() == 0 || data.apartmentNumbers[0] is number) &&
+        isValidIsoDate(data.fromDate) &&
+        isValidIsoDate(data.toDate) &&
+        data.toDate >= data.fromDate &&
+        data.nightlyRate is number && data.nightlyRate >= 1 && data.nightlyRate <= 1000000 &&
+        data.enabled is bool &&
+        isShortString(data.createdAt, 64) &&
+        isShortString(data.updatedAt, 64);
+    }
+
+    function isValidReservation(data) {
+      return data.keys().hasAll([
+          'ref', 'guestAr', 'guestEn', 'idNumber', 'phone',
+          'aptNumber', 'apt', 'aptEn', 'apartmentsCount', 'guestCount',
+          'checkIn', 'checkOut', 'nights', 'pricePerNight', 'total',
+          'source', 'sourceEn', 'status', 'payment', 'createdAt', 'serverCreatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ref', 'guestAr', 'guestEn', 'idNumber', 'phone',
+          'aptNumber', 'aptNumbers', 'apt', 'aptEn', 'apartmentsCount', 'guestCount',
+          'checkIn', 'checkOut', 'nights', 'pricePerNight', 'total',
+          'source', 'sourceEn', 'notes', 'status', 'payment',
+          'appliedOfferId', 'appliedOfferCode', 'appliedOfferTitle', 'discountAmount',
+          'createdAt', 'serverCreatedAt'
+        ]) &&
+        isValidId(data.ref) &&
+        data.guestAr is string && data.guestAr.size() >= 2 && data.guestAr.size() <= 160 &&
+        data.guestEn is string && data.guestEn.size() >= 1 && data.guestEn.size() <= 160 &&
+        data.idNumber is string && data.idNumber.size() >= 4 && data.idNumber.size() <= 40 &&
+        data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 40 &&
+        data.aptNumber is number && data.aptNumber >= 1 && data.aptNumber <= 9999 &&
+        (!('aptNumbers' in data) || (
+          data.aptNumbers is list &&
+          data.aptNumbers.size() >= 1 &&
+          data.aptNumbers.size() <= 77 &&
+          data.aptNumbers[0] is number
+        )) &&
+        isShortString(data.apt, 240) &&
+        isShortString(data.aptEn, 240) &&
+        data.apartmentsCount is number && data.apartmentsCount >= 1 && data.apartmentsCount <= 77 &&
+        data.guestCount is number && data.guestCount >= 1 && data.guestCount <= 100 &&
+        isValidIsoDate(data.checkIn) &&
+        isValidIsoDate(data.checkOut) &&
+        data.checkOut > data.checkIn &&
+        data.nights is number && data.nights >= 1 && data.nights <= 365 &&
+        data.pricePerNight is number && data.pricePerNight >= 1 && data.pricePerNight <= 1000000 &&
+        data.total is number && data.total >= 1 && data.total <= 50000000 &&
+        isShortString(data.source, 80) &&
+        isShortString(data.sourceEn, 80) &&
+        (!('notes' in data) || isShortString(data.notes, 1000)) &&
+        (!('appliedOfferId' in data) || isValidId(data.appliedOfferId)) &&
+        (!('appliedOfferCode' in data) || isShortString(data.appliedOfferCode, 40)) &&
+        (!('appliedOfferTitle' in data) || isShortString(data.appliedOfferTitle, 160)) &&
+        (!('discountAmount' in data) || (data.discountAmount is number && data.discountAmount >= 0 && data.discountAmount <= 50000000)) &&
+        data.status in ['pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled'] &&
+        data.payment in ['awaiting', 'paid', 'partial', 'refunded'] &&
+        isShortString(data.createdAt, 64) &&
+        data.serverCreatedAt is timestamp;
+    }
+
+    function isValidAvailability(data) {
+      return data.keys().hasAll([
+          'ref', 'aptNumber', 'aptNumbers', 'checkIn', 'checkOut', 'status', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'ref', 'aptNumber', 'aptNumbers', 'checkIn', 'checkOut', 'status', 'createdAt'
+        ]) &&
+        isValidId(data.ref) &&
+        data.aptNumber is number && data.aptNumber >= 1 && data.aptNumber <= 9999 &&
+        data.aptNumbers is list && data.aptNumbers.size() >= 1 && data.aptNumbers.size() <= 77 &&
+        data.aptNumbers[0] is number &&
+        isValidIsoDate(data.checkIn) &&
+        isValidIsoDate(data.checkOut) &&
+        data.checkOut > data.checkIn &&
+        data.status in ['pending', 'confirmed', 'checked_in', 'checked_out', 'cancelled'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUnitNight(data) {
+      return data.keys().hasAll(['ref', 'aptNumber', 'date', 'createdAt']) &&
+        data.keys().hasOnly(['ref', 'aptNumber', 'date', 'createdAt']) &&
+        isValidId(data.ref) &&
+        data.aptNumber is int && data.aptNumber >= 1 && data.aptNumber <= 9999 &&
+        isValidIsoDate(data.date) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUnitNightReservationLink(data) {
+      let resAfter = getAfter(/databases/$(database)/documents/reservations/$(data.ref)).data;
+      return existsAfter(/databases/$(database)/documents/reservations/$(data.ref)) &&
+        existsAfter(/databases/$(database)/documents/availability/$(data.ref)) &&
+        isBlockingStatus(resAfter.status) &&
+        data.date >= resAfter.checkIn &&
+        data.date < resAfter.checkOut &&
+        (
+          data.aptNumber == resAfter.aptNumber ||
+          ('aptNumbers' in resAfter && data.aptNumber in resAfter.aptNumbers)
+        ) &&
+        (isAdmin() || !exists(/databases/$(database)/documents/reservations/$(data.ref)));
+    }
+
+    function hasPrimaryNightLockAfter(ref, data) {
+      let lockId = string(data.aptNumber) + '_' + data.checkIn;
+      return data.aptNumber is int &&
+        existsAfter(/databases/$(database)/documents/unit_nights/$(lockId)) &&
+        getAfter(/databases/$(database)/documents/unit_nights/$(lockId)).data.ref == ref;
+    }
+
+    function matchesAvailabilityAfter(ref, data) {
+      let availAfter = getAfter(/databases/$(database)/documents/availability/$(ref)).data;
+      return existsAfter(/databases/$(database)/documents/availability/$(ref)) &&
+        availAfter.aptNumber == data.aptNumber &&
+        availAfter.checkIn == data.checkIn &&
+        availAfter.checkOut == data.checkOut &&
+        availAfter.status == data.status;
+    }
+
+    function matchesReservationAfter(ref, data) {
+      let resAfter = getAfter(/databases/$(database)/documents/reservations/$(ref)).data;
+      return existsAfter(/databases/$(database)/documents/reservations/$(ref)) &&
+        resAfter.aptNumber == data.aptNumber &&
+        resAfter.checkIn == data.checkIn &&
+        resAfter.checkOut == data.checkOut &&
+        resAfter.status == data.status;
+    }
+
+    // ─── Admin Registry (Strictly Admin Only) ───
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isAdmin() || (isVerified() && request.auth.uid == uid));
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(uid) && isValidAdminMember(incoming()) && incoming().addedAt == request.time;
+      allow update: if isAdmin() && isValidId(uid) && isValidAdminMember(incoming()) &&
+        incoming().addedAt == existing().addedAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'role']);
+      allow delete: if isAdmin() && isValidId(uid);
+    }
+
+    // ─── Site Config (Public Read, Admin Write) ───
+    match /site_config/{configId} {
+      allow get: if isValidId(configId) && configId in ['content', 'facilities', 'categories'];
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(configId) && incoming().updatedAt == request.time && (
+        (configId == 'content' && isValidSiteContent(incoming())) ||
+        (configId == 'facilities' && isValidSiteList(incoming(), 40)) ||
+        (configId == 'categories' && isValidSiteList(incoming(), 30))
+      );
+      allow update: if isAdmin() && isValidId(configId) && incoming().updatedAt == request.time && (
+        (configId == 'content' && isValidSiteContent(incoming()) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['overrides', 'savedAt', 'updatedAt'])) ||
+        (configId == 'facilities' && isValidSiteList(incoming(), 40) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['items', 'updatedAt'])) ||
+        (configId == 'categories' && isValidSiteList(incoming(), 30) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['items', 'updatedAt']))
+      );
+      allow delete: if isAdmin() && isValidId(configId);
+    }
+
+    // ─── Apartments Catalog (Public Read, Admin Write) ───
+    match /apartments/{apartmentId} {
+      allow get: if isValidId(apartmentId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(apartmentId) && incoming().id == apartmentId &&
+        isValidApartment(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(apartmentId) && isValidApartment(incoming()) &&
+        incoming().id == existing().id && incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'number', 'category', 'floor', 'areaSqm', 'guests', 'bedrooms',
+          'bathrooms', 'nightlyPrice', 'status', 'enabled', 'notes', 'image',
+          'gallery', 'customImages', 'ar', 'en', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(apartmentId);
+    }
+
+    // ─── Offers & Coupons (Public Read, Admin Write, Atomic Booking-Linked Usage Increment) ───
+    match /offers/{offerId} {
+      allow get: if isValidId(offerId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(offerId) && incoming().id == offerId &&
+        isValidOffer(incoming()) && incoming().updatedAt == request.time;
+      allow update: if isValidId(offerId) && isValidOffer(incoming()) &&
+        incoming().id == existing().id && incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly([
+            'kind', 'code', 'titleAr', 'titleEn', 'discountType', 'discountValue',
+            'scope', 'categories', 'apartmentIds', 'applyInBooking', 'showBadgeOnCards',
+            'validFrom', 'validTo', 'minNights', 'used', 'limit', 'active',
+            'lastRedemptionRef', 'updatedAt'
+          ])) ||
+          isValidPublicOfferRedemptionUpdate(offerId)
+        );
+      allow delete: if isAdmin() && isValidId(offerId);
+    }
+
+    // ─── Offer Redemptions (Zero-PII Proof: Admin Read/Update/Delete, Atomic Booking-Linked Create) ───
+    match /offer_redemptions/{ref} {
+      allow get: if isAdmin() && isValidId(ref);
+      allow list: if isAdmin();
+      allow create: if isValidId(ref) &&
+        incoming().ref == ref &&
+        isValidOfferRedemption(incoming()) &&
+        incoming().createdAt == request.time &&
+        isValidOfferRedemptionCreate(ref);
+      allow update: if isAdmin() && isValidId(ref) && isValidOfferRedemption(incoming()) &&
+        incoming().ref == existing().ref &&
+        incoming().offerId == existing().offerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'code', 'discountAmount', 'checkIn', 'status'
+        ]);
+      allow delete: if isAdmin() && isValidId(ref);
+    }
+
+    // ─── Period Closures & Seasonal Rates (Public Read, Admin Write) ───
+    match /period_closures/{ruleId} {
+      allow get: if isValidId(ruleId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(ruleId) && incoming().id == ruleId &&
+        isValidPeriodClosure(incoming());
+      allow update: if isAdmin() && isValidId(ruleId) && isValidPeriodClosure(incoming()) &&
+        incoming().id == existing().id && incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'label', 'scope', 'categoryId', 'apartmentNumbers',
+          'fromDate', 'toDate', 'enabled', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(ruleId);
+    }
+
+    match /period_prices/{ruleId} {
+      allow get: if isValidId(ruleId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(ruleId) && incoming().id == ruleId &&
+        isValidPeriodPrice(incoming());
+      allow update: if isAdmin() && isValidId(ruleId) && isValidPeriodPrice(incoming()) &&
+        incoming().id == existing().id && incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'label', 'scope', 'categoryId', 'apartmentNumbers',
+          'fromDate', 'toDate', 'nightlyRate', 'enabled', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(ruleId);
+    }
+
+    // ─── Reservations (STRICT PII ISOLATION: Admin Read/Update/Delete, Atomic Guest Create) ───
+    match /reservations/{ref} {
+      allow get: if isAdmin() && isValidId(ref);
+      allow list: if isAdmin();
+      allow create: if isValidId(ref) &&
+        incoming().ref == ref &&
+        isValidReservation(incoming()) &&
+        incoming().serverCreatedAt == request.time &&
+        matchesAvailabilityAfter(ref, incoming()) &&
+        (!isBlockingStatus(incoming().status) || hasPrimaryNightLockAfter(ref, incoming())) &&
+        (!('appliedOfferId' in incoming()) || (
+          existsAfter(/databases/$(database)/documents/offer_redemptions/$(ref)) &&
+          getAfter(/databases/$(database)/documents/offer_redemptions/$(ref)).data.offerId == incoming().appliedOfferId
+        )) && (
+          isAdmin() ||
+          (incoming().status == 'pending' && incoming().payment == 'awaiting')
+        );
+      allow update: if isAdmin() && isValidId(ref) && isValidReservation(incoming()) &&
+        incoming().ref == existing().ref &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().serverCreatedAt == existing().serverCreatedAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'guestAr', 'guestEn', 'idNumber', 'phone', 'aptNumber', 'aptNumbers', 'apt', 'aptEn',
+          'apartmentsCount', 'guestCount', 'checkIn', 'checkOut', 'nights',
+          'pricePerNight', 'total', 'source', 'sourceEn', 'notes', 'status', 'payment',
+          'appliedOfferId', 'appliedOfferCode', 'appliedOfferTitle', 'discountAmount'
+        ]) &&
+        (
+          !incoming().diff(existing()).affectedKeys().hasAny(['aptNumber', 'aptNumbers', 'checkIn', 'checkOut', 'status']) ||
+          (
+            matchesAvailabilityAfter(ref, incoming()) &&
+            (!isBlockingStatus(incoming().status) || hasPrimaryNightLockAfter(ref, incoming()))
+          )
+        );
+      allow delete: if isAdmin() && isValidId(ref);
+    }
+
+    // ─── Availability Blocks (ZERO PII: Public Read for Live Calendars, Atomic Create) ───
+    match /availability/{ref} {
+      allow get: if isValidId(ref);
+      allow list: if true;
+      allow create: if isValidId(ref) &&
+        incoming().ref == ref &&
+        isValidAvailability(incoming()) &&
+        incoming().createdAt == request.time &&
+        matchesReservationAfter(ref, incoming()) && (
+          isAdmin() ||
+          incoming().status == 'pending'
+        );
+      allow update: if isAdmin() && isValidId(ref) && isValidAvailability(incoming()) &&
+        incoming().ref == existing().ref &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'aptNumber', 'aptNumbers', 'checkIn', 'checkOut', 'status'
+        ]) &&
+        matchesReservationAfter(ref, incoming());
+      allow delete: if isAdmin() && isValidId(ref);
+    }
+
+    // ─── Atomic Unit-Night Locks (ZERO PII: Immutable Create, Prevents Concurrent Double-Booking) ───
+    match /unit_nights/{lockId} {
+      allow get: if isValidUnitNightId(lockId);
+      allow list: if isAdmin();
+      allow create: if isValidUnitNightId(lockId) &&
+        isValidUnitNight(incoming()) &&
+        lockId == string(incoming().aptNumber) + '_' + incoming().date &&
+        incoming().createdAt == request.time &&
+        isValidUnitNightReservationLink(incoming());
+      allow update: if false;
+      allow delete: if isAdmin() && isValidUnitNightId(lockId);
+    }
+  }
+}

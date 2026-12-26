@@ -1,0 +1,668 @@
+{
+  "entities": {
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "Authorized admin account allowed to manage Bram Hotel & Suites data.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"],
+          "maxLength": 20
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "addedAt"]
+    },
+    "SiteConfigContent": {
+      "title": "SiteConfigContent",
+      "description": "CMS text overrides map and last saved timestamp for the public website.",
+      "type": "object",
+      "properties": {
+        "overrides": {
+          "type": "object"
+        },
+        "savedAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["overrides", "savedAt", "updatedAt"]
+    },
+    "SiteConfigList": {
+      "title": "SiteConfigList",
+      "description": "Bounded configuration list for facilities or apartment categories.",
+      "type": "object",
+      "properties": {
+        "items": {
+          "type": "array"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["items", "updatedAt"]
+    },
+    "Apartment": {
+      "title": "Apartment",
+      "description": "Hotel apartment unit displayed on the public site and managed in the admin panel.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "number": {
+          "type": "number"
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "floor": {
+          "type": "number"
+        },
+        "areaSqm": {
+          "type": "number"
+        },
+        "guests": {
+          "type": "number"
+        },
+        "bedrooms": {
+          "type": "number"
+        },
+        "bathrooms": {
+          "type": "number"
+        },
+        "nightlyPrice": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "occupied", "reserved", "cleaning", "maintenance"]
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "image": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "gallery": {
+          "type": "array"
+        },
+        "customImages": {
+          "type": "boolean"
+        },
+        "ar": {
+          "type": "object"
+        },
+        "en": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "number",
+        "category",
+        "floor",
+        "areaSqm",
+        "guests",
+        "bedrooms",
+        "bathrooms",
+        "nightlyPrice",
+        "status",
+        "enabled",
+        "notes",
+        "image",
+        "gallery",
+        "ar",
+        "en",
+        "updatedAt"
+      ]
+    },
+    "Offer": {
+      "title": "Offer",
+      "description": "Promotional offer or coupon code synchronized across admin and booking.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["coupon", "offer"]
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "titleAr": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "titleEn": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "discountType": {
+          "type": "string",
+          "enum": ["percent", "fixed"]
+        },
+        "discountValue": {
+          "type": "number"
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["all", "categories", "apartments"]
+        },
+        "categories": {
+          "type": "array"
+        },
+        "apartmentIds": {
+          "type": "array"
+        },
+        "applyInBooking": {
+          "type": "boolean"
+        },
+        "showBadgeOnCards": {
+          "type": "boolean"
+        },
+        "validFrom": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "validTo": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "minNights": {
+          "type": "number"
+        },
+        "used": {
+          "type": "number"
+        },
+        "limit": {
+          "type": "number"
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "lastRedemptionRef": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "code",
+        "titleAr",
+        "titleEn",
+        "discountType",
+        "discountValue",
+        "scope",
+        "categories",
+        "apartmentIds",
+        "applyInBooking",
+        "showBadgeOnCards",
+        "validFrom",
+        "validTo",
+        "minNights",
+        "used",
+        "limit",
+        "active",
+        "updatedAt"
+      ]
+    },
+    "PeriodClosure": {
+      "title": "PeriodClosure",
+      "description": "Date-range closure rule blocking selected apartments or categories.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["all", "category", "apartments"]
+        },
+        "categoryId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "apartmentNumbers": {
+          "type": "array"
+        },
+        "fromDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "toDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "scope",
+        "apartmentNumbers",
+        "fromDate",
+        "toDate",
+        "enabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PeriodPrice": {
+      "title": "PeriodPrice",
+      "description": "Date-range seasonal nightly rate override rule.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["all", "category", "apartments"]
+        },
+        "categoryId": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "apartmentNumbers": {
+          "type": "array"
+        },
+        "fromDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "toDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "nightlyRate": {
+          "type": "number"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedAt": {
+          "type": "string",
+          "maxLength": 64
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "scope",
+        "apartmentNumbers",
+        "fromDate",
+        "toDate",
+        "nightlyRate",
+        "enabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Reservation": {
+      "title": "Reservation",
+      "description": "Private guest booking record containing PII. Readable and editable only by verified admins.",
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guestAr": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "guestEn": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "idNumber": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "aptNumber": {
+          "type": "number"
+        },
+        "apt": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "aptEn": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "apartmentsCount": {
+          "type": "number"
+        },
+        "guestCount": {
+          "type": "number"
+        },
+        "checkIn": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "checkOut": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "nights": {
+          "type": "number"
+        },
+        "pricePerNight": {
+          "type": "number"
+        },
+        "total": {
+          "type": "number"
+        },
+        "source": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "sourceEn": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "checked_in", "checked_out", "cancelled"]
+        },
+        "payment": {
+          "type": "string",
+          "enum": ["awaiting", "paid", "partial", "refunded"]
+        },
+        "appliedOfferId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "appliedOfferCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "appliedOfferTitle": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "discountAmount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "serverCreatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ref",
+        "guestAr",
+        "guestEn",
+        "idNumber",
+        "phone",
+        "aptNumber",
+        "apt",
+        "aptEn",
+        "apartmentsCount",
+        "guestCount",
+        "checkIn",
+        "checkOut",
+        "nights",
+        "pricePerNight",
+        "total",
+        "source",
+        "sourceEn",
+        "status",
+        "payment",
+        "createdAt",
+        "serverCreatedAt"
+      ]
+    },
+    "AvailabilityBlock": {
+      "title": "AvailabilityBlock",
+      "description": "Zero-PII occupancy date block synchronized atomically with reservations so public calendars never leak guest data.",
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "aptNumber": {
+          "type": "number"
+        },
+        "aptNumbers": {
+          "type": "array"
+        },
+        "checkIn": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "checkOut": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "checked_in", "checked_out", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ref",
+        "aptNumber",
+        "aptNumbers",
+        "checkIn",
+        "checkOut",
+        "status",
+        "createdAt"
+      ]
+    },
+    "OfferRedemption": {
+      "title": "OfferRedemption",
+      "description": "Zero-PII atomic redemption proof linking a single booking reference to an offer usage increment.",
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "offerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "code": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "discountAmount": {
+          "type": "number"
+        },
+        "checkIn": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "confirmed", "checked_in", "checked_out", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ref",
+        "offerId",
+        "code",
+        "discountAmount",
+        "checkIn",
+        "status",
+        "createdAt"
+      ]
+    },
+    "UnitNightLock": {
+      "title": "UnitNightLock",
+      "description": "Zero-PII immutable per-apartment per-night lock document preventing concurrent double bookings across [checkIn, checkOut).",
+      "type": "object",
+      "properties": {
+        "ref": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "aptNumber": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9999
+        },
+        "date": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ref",
+        "aptNumber",
+        "date",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminMember" },
+      "description": "Authorized admin UID registry."
+    },
+    "/site_config/{configId}": {
+      "schema": { "$ref": "#/entities/SiteConfigContent" },
+      "description": "Public site configuration documents: content, facilities, categories."
+    },
+    "/apartments/{apartmentId}": {
+      "schema": { "$ref": "#/entities/Apartment" },
+      "description": "Individual apartment units and Cloudinary photo galleries."
+    },
+    "/offers/{offerId}": {
+      "schema": { "$ref": "#/entities/Offer" },
+      "description": "Active and archived offers and coupon codes."
+    },
+    "/period_closures/{ruleId}": {
+      "schema": { "$ref": "#/entities/PeriodClosure" },
+      "description": "Date-range apartment closure rules."
+    },
+    "/period_prices/{ruleId}": {
+      "schema": { "$ref": "#/entities/PeriodPrice" },
+      "description": "Date-range seasonal nightly rate overrides."
+    },
+    "/reservations/{ref}": {
+      "schema": { "$ref": "#/entities/Reservation" },
+      "description": "Private guest reservations containing PII (admin read/update/delete only; atomic guest create)."
+    },
+    "/availability/{ref}": {
+      "schema": { "$ref": "#/entities/AvailabilityBlock" },
+      "description": "Zero-PII occupancy records for real-time public calendar sync."
+    },
+    "/offer_redemptions/{ref}": {
+      "schema": { "$ref": "#/entities/OfferRedemption" },
+      "description": "Zero-PII atomic coupon/offer redemption proof records (admin read/update/delete; atomic guest create)."
+    },
+    "/unit_nights/{lockId}": {
+      "schema": { "$ref": "#/entities/UnitNightLock" },
+      "description": "Zero-PII immutable atomic night lock records keyed by {aptNumber}_{YYYY-MM-DD} for [checkIn, checkOut)."
+    }
+  }
+}
