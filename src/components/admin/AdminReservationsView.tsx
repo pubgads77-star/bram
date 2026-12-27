@@ -593,25 +593,49 @@ export function AdminReservationsView({
             {
               label: isAr ? 'إجمالي الحجوزات' : 'Total Bookings',
               val: String(liveStats.total),
-              sub: isAr ? `${liveStats.checkedIn} مقيم حالياً` : `${liveStats.checkedIn} in-house`,
+              sub: hasMoreReservations
+                ? isAr
+                  ? `${liveStats.checkedIn} مقيم (من ${reservations.length} محمّل)`
+                  : `${liveStats.checkedIn} in-house (of ${reservations.length} loaded)`
+                : isAr
+                  ? `${liveStats.checkedIn} مقيم حالياً`
+                  : `${liveStats.checkedIn} in-house`,
               icon: FileText,
             },
             {
               label: isAr ? 'بانتظار التأكيد' : 'Pending Review',
               val: String(liveStats.pending),
-              sub: isAr ? 'تحتاج متابعة' : 'Needs action',
+              sub: hasMoreReservations
+                ? isAr
+                  ? `من آخر ${reservations.length} حجز محمّل`
+                  : `of ${reservations.length} loaded bookings`
+                : isAr
+                  ? 'تحتاج متابعة'
+                  : 'Needs action',
               icon: Clock,
             },
             {
               label: isAr ? 'حجوزات مؤكدة' : 'Confirmed',
               val: String(liveStats.confirmed),
-              sub: isAr ? 'جاهزة للاستقبال' : 'Ready for check-in',
+              sub: hasMoreReservations
+                ? isAr
+                  ? `من آخر ${reservations.length} حجز محمّل`
+                  : `of ${reservations.length} loaded bookings`
+                : isAr
+                  ? 'جاهزة للاستقبال'
+                  : 'Ready for check-in',
               icon: CheckCircle2,
             },
             {
               label: isAr ? 'إجمالي القيمة النشطة' : 'Active Value',
               val: `${liveStats.revenue.toLocaleString()} ${isAr ? 'ر.س' : 'SAR'}`,
-              sub: isAr ? 'باستثناء الملغاة' : 'Excluding cancelled',
+              sub: hasMoreReservations
+                ? isAr
+                  ? `للحجوزات المحمّلة (${reservations.length})`
+                  : `Loaded bookings (${reservations.length})`
+                : isAr
+                  ? 'باستثناء الملغاة'
+                  : 'Excluding cancelled',
               icon: CreditCard,
             },
           ].map((k) => {
@@ -754,6 +778,14 @@ export function AdminReservationsView({
               );
             })}
           </div>
+
+          {hasMoreReservations && (
+            <p className="mt-1.5 text-[11px] font-semibold text-[#8F6309]">
+              {isAr
+                ? `ملاحظة: تبويب "الكل" يعرض الإجمالي الفعلي (${totalReservationsCount ?? reservations.length})، بينما عدادات الحالات الأخرى محسوبة من آخر ${reservations.length} حجز محمّل.`
+                : `Note: "All" shows the real total (${totalReservationsCount ?? reservations.length}), while other status counts reflect the ${reservations.length} loaded bookings.`}
+            </p>
+          )}
 
           {scrollState.canScroll && (
             <div className="mt-1 flex items-center gap-2">

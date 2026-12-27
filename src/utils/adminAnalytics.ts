@@ -204,6 +204,43 @@ function formatDeltaLabel(
   };
 }
 
+export function getFinancialSeriesDateRange(
+  period: FinancialPeriod,
+  referenceDate = new Date()
+): { from: string; to: string } {
+  if (period === 'week') {
+    const todayDay = Math.floor(
+      Date.UTC(referenceDate.getFullYear(), referenceDate.getMonth(), referenceDate.getDate()) /
+        MS_PER_DAY
+    );
+    return {
+      from: formatUtcDayToIso(todayDay - 13),
+      to: formatUtcDayToIso(todayDay),
+    };
+  }
+  if (period === 'month') {
+    const baseYear = referenceDate.getFullYear();
+    const baseMonth = referenceDate.getMonth();
+    const start = new Date(Date.UTC(baseYear, baseMonth - 5, 1));
+    const endLastDay = new Date(Date.UTC(baseYear, baseMonth + 1, 0)).getUTCDate();
+    return {
+      from: `${start.getUTCFullYear()}-${pad2(start.getUTCMonth() + 1)}-01`,
+      to: `${baseYear}-${pad2(baseMonth + 1)}-${pad2(endLastDay)}`,
+    };
+  }
+  const curQ = Math.floor(referenceDate.getMonth() / 3);
+  const curY = referenceDate.getFullYear();
+  const startTotalQ = curY * 4 + curQ - 3;
+  const startYear = Math.floor(startTotalQ / 4);
+  const startQIdx = ((startTotalQ % 4) + 4) % 4;
+  const endMonth = curQ * 3 + 2;
+  const endLastDay = new Date(Date.UTC(curY, endMonth + 1, 0)).getUTCDate();
+  return {
+    from: `${startYear}-${pad2(startQIdx * 3 + 1)}-01`,
+    to: `${curY}-${pad2(endMonth + 1)}-${pad2(endLastDay)}`,
+  };
+}
+
 export function buildLiveFinancialSeries(
   reservations: AdminReservation[],
   totalUnits: number,
@@ -434,10 +471,23 @@ export function computeDashboardSummary(
     else if (r.payment === 'partial') partialRevenue += allocated;
     else if (r.payment === 'awaiting') awaitingRevenue += allocated;
 
-    const catId = aptToCategory.get(r.aptNumber) ?? categories[0]?.id ?? 'other';
-    catRevenueMap.set(catId, (catRevenueMap.get(catId) ?? 0) + allocated);
-    catNightsMap.set(catId, (catNightsMap.get(catId) ?? 0) + soldNights);
-    catBookingsMap.set(catId, (catBookingsMap.get(catId) ?? 0) + 1);
+    const rawAptNums =
+      Array.isArray(r.aptNumbers) && r.aptNumbers.length > 0
+        ? Array.from(new Set(r.aptNumbers.filter((n) => Number.isFinite(n) && n > 0)))
+        : [r.aptNumber];
+    const aptNums = rawAptNums.length > 0 ? rawAptNums : [r.aptNumber];
+    const shareRevenue = allocated / aptNums.length;
+    const shareNights = soldNights / aptNums.length;
+    const seenCatIds = new Set<string>();
+    for (const aptNum of aptNums) {
+      const catId = aptToCategory.get(aptNum) ?? categories[0]?.id ?? 'other';
+      catRevenueMap.set(catId, (catRevenueMap.get(catId) ?? 0) + shareRevenue);
+      catNightsMap.set(catId, (catNightsMap.get(catId) ?? 0) + shareNights);
+      if (!seenCatIds.has(catId)) {
+        seenCatIds.add(catId);
+        catBookingsMap.set(catId, (catBookingsMap.get(catId) ?? 0) + 1);
+      }
+    }
 
     const srcKey = (r.sourceEn || r.source || 'Direct Website').trim();
     const prevSrc = sourceMap.get(srcKey) ?? {

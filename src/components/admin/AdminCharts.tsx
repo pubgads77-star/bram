@@ -123,9 +123,11 @@ export function RevenueAreaChart({
   lang,
   reservations,
   totalUnits,
+  onPeriodChange,
 }: ChartCommonProps & {
   reservations: AdminReservation[];
   totalUnits: number;
+  onPeriodChange?: (period: FinancialPeriod) => void;
 }) {
   const isAr = lang === 'ar';
   const [period, setPeriod] = useState<FinancialPeriod>('month');
@@ -187,6 +189,7 @@ export function RevenueAreaChart({
   function handlePeriodChange(next: FinancialPeriod) {
     setPeriod(next);
     setSelectedIndex(null);
+    onPeriodChange?.(next);
   }
 
   function stepPoint(delta: number) {

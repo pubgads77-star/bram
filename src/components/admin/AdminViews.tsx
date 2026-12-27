@@ -29,10 +29,14 @@ import {
   type AdminLang,
   type AdminReservation,
   type AdminSectionId,
+  type FinancialPeriod,
   type PaymentStatus,
   type ReservationStatus,
 } from '../../data/adminMockData';
-import { computeDashboardSummary } from '../../utils/adminAnalytics';
+import {
+  computeDashboardSummary,
+  getFinancialSeriesDateRange,
+} from '../../utils/adminAnalytics';
 import {
   ChannelBreakdownBars,
   OccupancyDonutChart,
@@ -490,10 +494,22 @@ export function AdminViews({
     return { from: `${y}-${m}-01`, to: `${y}-${m}-${lastDay}`, presetKey: 'this_month' };
   });
 
+  const [chartPeriod, setChartPeriod] = useState<FinancialPeriod>('month');
+
   // When Firestore holds >200 reservations, fetch the complete overlapping dataset
-  // for the Dashboard's selected date range without loading the whole collection.
+  // covering the selected report range, today's arrivals/departures, and the active
+  // RevenueAreaChart window — without loading the whole collection.
   const [dashboardRangeExtra, setDashboardRangeExtra] = useState<AdminReservation[]>([]);
   const dashboardRangeReqRef = useRef(0);
+
+  const dashboardFetchBounds = useMemo(() => {
+    const now = new Date();
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const chartRange = getFinancialSeriesDateRange(chartPeriod, now);
+    const from = [dateRange.from, chartRange.from, todayIso].sort()[0];
+    const to = [dateRange.to, chartRange.to, todayIso].sort()[2];
+    return { from, to };
+  }, [dateRange.from, dateRange.to, chartPeriod]);
 
   useEffect(() => {
     if (section !== 'dashboard' || !authReady || !isAdmin || !hasMoreReservations) {
@@ -503,9 +519,9 @@ export function AdminViews({
     let cancelled = false;
     const reqId = dashboardRangeReqRef.current + 1;
     dashboardRangeReqRef.current = reqId;
-    const endExclusive = addDaysIso(dateRange.to, 1);
+    const endExclusive = addDaysIso(dashboardFetchBounds.to, 1);
 
-    void fetchReservationsForRange(dateRange.from, endExclusive, { availabilityAptMap })
+    void fetchReservationsForRange(dashboardFetchBounds.from, endExclusive, { availabilityAptMap })
       .then((res) => {
         if (cancelled || dashboardRangeReqRef.current !== reqId) return;
         setDashboardRangeExtra(res.reservations);
@@ -517,7 +533,7 @@ export function AdminViews({
     return () => {
       cancelled = true;
     };
-  }, [section, authReady, isAdmin, hasMoreReservations, dateRange.from, dateRange.to, availabilityAptMap]);
+  }, [section, authReady, isAdmin, hasMoreReservations, dashboardFetchBounds.from, dashboardFetchBounds.to, availabilityAptMap]);
 
   const dashboardReservations = useMemo(
     () =>
@@ -645,7 +661,7 @@ export function AdminViews({
 
     const readinessPct =
       liveAptKpi.total > 0
-        ? Math.round(((liveAptKpi.available + liveAptKpi.occupied) / liveAptKpi.total) * 100)
+        ? Math.round((liveAptKpi.available / liveAptKpi.total) * 100)
         : 0;
 
     return (
@@ -793,6 +809,7 @@ export function AdminViews({
               lang={lang}
               reservations={dashboardReservations}
               totalUnits={liveAptKpi.total}
+              onPeriodChange={setChartPeriod}
             />
           </div>
         </div>
@@ -1074,8 +1091,11 @@ export function AdminViews({
                     {isAr ? 'تقرير جاهزية الشقق والصيانة' : 'Housekeeping & Maintenance'}
                   </h3>
                 </div>
-                <span className="rounded-full border border-[#79BE8C] bg-[#EBF7EE] px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#165528] tabular-nums">
-                  {readinessPct}%
+                <span
+                  title={isAr ? 'نسبة الشقق الجاهزة للتسكين حالياً من إجمالي الشقق' : 'Percentage of apartments currently ready for check-in'}
+                  className="shrink-0 rounded-full border border-[#79BE8C] bg-[#EBF7EE] px-2.5 py-0.5 text-[10.5px] font-extrabold text-[#165528] tabular-nums"
+                >
+                  {isAr ? `${readinessPct}% جاهزة` : `${readinessPct}% ready`}
                 </span>
               </div>
 
